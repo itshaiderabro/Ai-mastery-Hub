@@ -1,0 +1,996 @@
+import { useState, useEffect, useRef, useMemo } from "react";
+
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const TOOLS = [
+  // Writing
+  { id: 1, name: "ChatGPT", category: "Writing", desc: "Conversational AI for drafts, editing, brainstorming, and content at scale.", useCase: "Blog posts, emails, scripts, summaries", pros: ["Versatile", "Fast", "Huge context window"], cons: ["Can hallucinate", "Free tier limited"], link: "https://chat.openai.com", icon: "✍️", trending: true },
+  { id: 2, name: "Claude", category: "Writing", desc: "Anthropic's AI focused on nuance, long documents, and safe outputs.", useCase: "Long-form writing, analysis, coding", pros: ["Long context", "Nuanced reasoning", "Safe"], cons: ["Less tool integrations"], link: "https://claude.ai", icon: "✍️", trending: true },
+  { id: 3, name: "Jasper", category: "Writing", desc: "Marketing-focused AI that generates brand-consistent copy.", useCase: "Ad copy, landing pages, email campaigns", pros: ["Marketing templates", "Brand voice"], cons: ["Expensive", "Repetitive sometimes"], link: "https://jasper.ai", icon: "✍️" },
+  { id: 4, name: "Copy.ai", category: "Writing", desc: "Quick copy generation for marketing and social media.", useCase: "Social posts, product descriptions", pros: ["Free tier generous", "Fast"], cons: ["Generic output"], link: "https://copy.ai", icon: "✍️" },
+  { id: 5, name: "Writesonic", category: "Writing", desc: "SEO-first writing assistant with factual grounding.", useCase: "SEO articles, product pages", pros: ["SEO focus", "Factual"], cons: ["UI can feel cluttered"], link: "https://writesonic.com", icon: "✍️" },
+  { id: 6, name: "Quillbot", category: "Writing", desc: "Paraphrase, summarize, and improve existing writing.", useCase: "Paraphrasing, grammar check", pros: ["Free tier", "Chrome extension"], cons: ["Not original content"], link: "https://quillbot.com", icon: "✍️" },
+  // Image
+  { id: 7, name: "Midjourney", category: "Image", desc: "The gold standard for photorealistic and artistic AI image generation.", useCase: "Concept art, product mockups, portraits", pros: ["Best quality", "Active community"], cons: ["Discord only", "Paid only"], link: "https://midjourney.com", icon: "🎨", trending: true },
+  { id: 8, name: "DALL·E 3", category: "Image", desc: "OpenAI's image model, integrated into ChatGPT for prompt-guided images.", useCase: "Quick illustrations, social images", pros: ["Easy prompting", "ChatGPT integration"], cons: ["Less artistic control"], link: "https://openai.com/dall-e-3", icon: "🎨", trending: true },
+  { id: 9, name: "Stable Diffusion", category: "Image", desc: "Open-source image model, run locally or via web UIs.", useCase: "Custom model fine-tuning, batch generation", pros: ["Free", "Open source", "Customizable"], cons: ["Technical setup"], link: "https://stability.ai", icon: "🎨" },
+  { id: 10, name: "Adobe Firefly", category: "Image", desc: "Adobe's AI image tools trained on licensed content.", useCase: "Commercial-safe images, design assets", pros: ["Commercially safe", "Adobe integration"], cons: ["Needs Creative Cloud"], link: "https://firefly.adobe.com", icon: "🎨" },
+  { id: 11, name: "Leonardo AI", category: "Image", desc: "Game-asset and character-focused image generation.", useCase: "Game art, character design", pros: ["Game-focused", "Great quality"], cons: ["Daily credits"], link: "https://leonardo.ai", icon: "🎨" },
+  { id: 12, name: "Canva AI", category: "Image", desc: "Design tool with built-in AI image generation and editing.", useCase: "Social media graphics, presentations", pros: ["Drag & drop", "Templates"], cons: ["Not highest quality"], link: "https://canva.com", icon: "🎨" },
+  // Video
+  { id: 13, name: "Runway ML", category: "Video", desc: "AI video editing and generation with Gen-2 model.", useCase: "Short clips, visual effects, video editing", pros: ["Pro quality", "Many tools"], cons: ["Expensive credits"], link: "https://runwayml.com", icon: "🎬", trending: true },
+  { id: 14, name: "Sora", category: "Video", desc: "OpenAI's video generation model for cinematic clips.", useCase: "Cinematic video generation from text", pros: ["Stunning quality"], cons: ["Limited access"], link: "https://sora.com", icon: "🎬", trending: true },
+  { id: 15, name: "Pika Labs", category: "Video", desc: "Text-to-video and image-to-video generation.", useCase: "Short animated clips, social media video", pros: ["Easy to use", "Free tier"], cons: ["Short clips only"], link: "https://pika.art", icon: "🎬" },
+  { id: 16, name: "Synthesia", category: "Video", desc: "AI avatar video creation with text-to-speech narration.", useCase: "Training videos, explainers, presentations", pros: ["No camera needed", "Multilingual"], cons: ["Looks synthetic"], link: "https://synthesia.io", icon: "🎬" },
+  { id: 17, name: "HeyGen", category: "Video", desc: "Personalized AI avatar videos from scripts.", useCase: "Sales outreach, HR training", pros: ["Realistic avatars", "Custom voice"], cons: ["Subscription cost"], link: "https://heygen.com", icon: "🎬" },
+  // Voice
+  { id: 18, name: "ElevenLabs", category: "Voice", desc: "Ultra-realistic AI voice cloning and text-to-speech.", useCase: "Podcast narration, audiobooks, voiceovers", pros: ["Best voice quality", "Voice cloning"], cons: ["Paid for full access"], link: "https://elevenlabs.io", icon: "🎙️", trending: true },
+  { id: 19, name: "Murf AI", category: "Voice", desc: "Studio-quality voiceovers with 120+ voices.", useCase: "Explainer videos, ads, e-learning", pros: ["Many voices", "Studio quality"], cons: ["Credits limited"], link: "https://murf.ai", icon: "🎙️" },
+  { id: 20, name: "Descript", category: "Voice", desc: "Podcast editing with AI transcription and voice correction.", useCase: "Podcast production, video editing", pros: ["Edit audio like text", "Screen record"], cons: ["Storage limits"], link: "https://descript.com", icon: "🎙️" },
+  { id: 21, name: "Play.ht", category: "Voice", desc: "Convert text to natural speech with voice cloning.", useCase: "Blog-to-audio, narrations", pros: ["Easy API", "Custom voices"], cons: ["Audio quality varies"], link: "https://play.ht", icon: "🎙️" },
+  // Coding
+  { id: 22, name: "GitHub Copilot", category: "Coding", desc: "AI pair programmer that autocompletes and suggests code.", useCase: "Code writing, documentation, debugging", pros: ["IDE integration", "Context-aware"], cons: ["Paid", "Can suggest bugs"], link: "https://github.com/features/copilot", icon: "💻", trending: true },
+  { id: 23, name: "Cursor", category: "Coding", desc: "AI-first code editor built on VS Code.", useCase: "Full project coding, refactoring", pros: ["Chat with codebase", "Smart edits"], cons: ["Subscription"], link: "https://cursor.sh", icon: "💻", trending: true },
+  { id: 24, name: "Replit AI", category: "Coding", desc: "Browser-based coding with AI assistance and deployment.", useCase: "Quick prototyping, learning to code", pros: ["No setup", "Deploy instantly"], cons: ["Performance limited"], link: "https://replit.com", icon: "💻" },
+  { id: 25, name: "Tabnine", category: "Coding", desc: "AI code completion for all major languages and editors.", useCase: "Code completion, team consistency", pros: ["Private model option", "All IDEs"], cons: ["Less accurate than Copilot"], link: "https://tabnine.com", icon: "💻" },
+  // Productivity
+  { id: 26, name: "Notion AI", category: "Productivity", desc: "AI writing and summarization built into Notion workspace.", useCase: "Notes, wikis, project docs", pros: ["Integrated into Notion", "Easy"], cons: ["Add-on cost"], link: "https://notion.ai", icon: "⚡", trending: true },
+  { id: 27, name: "Otter.ai", category: "Productivity", desc: "Real-time meeting transcription and AI notes.", useCase: "Meeting notes, interview transcripts", pros: ["Real-time", "Free tier"], cons: ["Accuracy varies accents"], link: "https://otter.ai", icon: "⚡" },
+  { id: 28, name: "Perplexity AI", category: "Productivity", desc: "AI search engine with cited, real-time answers.", useCase: "Research, fact-checking, quick answers", pros: ["Citations", "Real-time web"], cons: ["Not creative writing"], link: "https://perplexity.ai", icon: "⚡", trending: true },
+  { id: 29, name: "Zapier AI", category: "Productivity", desc: "Build automated workflows with AI step creation.", useCase: "App automation, workflow building", pros: ["5000+ app integrations"], cons: ["Complex for beginners"], link: "https://zapier.com", icon: "⚡" },
+  { id: 30, name: "Make (Integromat)", category: "Productivity", desc: "Visual automation platform with AI scenario building.", useCase: "No-code automation, data flows", pros: ["Visual flow", "Cheaper than Zapier"], cons: ["Steeper learning curve"], link: "https://make.com", icon: "⚡" },
+  // Marketing
+  { id: 31, name: "AdCreative.ai", category: "Marketing", desc: "Generate high-converting ad creatives using AI.", useCase: "Facebook/Google ads, banners", pros: ["Data-driven creatives", "Fast"], cons: ["Expensive"], link: "https://adcreative.ai", icon: "📣" },
+  { id: 32, name: "Surfer SEO", category: "Marketing", desc: "AI-powered SEO content optimization and auditing.", useCase: "SEO articles, keyword optimization", pros: ["Real SERP data", "Content editor"], cons: ["Subscription heavy"], link: "https://surferseo.com", icon: "📣" },
+  { id: 33, name: "Semrush AI", category: "Marketing", desc: "All-in-one marketing platform with AI content tools.", useCase: "SEO research, competitor analysis", pros: ["Comprehensive", "Authority"], cons: ["Expensive"], link: "https://semrush.com", icon: "📣" },
+  { id: 34, name: "Klaviyo AI", category: "Marketing", desc: "AI-powered email marketing for e-commerce.", useCase: "Email flows, segmentation, copy", pros: ["E-com focused", "Predictive analytics"], cons: ["E-com only"], link: "https://klaviyo.com", icon: "📣" },
+];
+
+const PROMPTS = [
+  // Image Generation
+  {
+    id: 1, category: "Image Generation", title: "Cinematic Portrait",
+    prompt: `A [gender] [age] [ethnicity] person, [occupation], natural window light, shallow depth of field, 85mm lens, editorial photography style, ultra-realistic, 8K, Fujifilm X100V, warm tones, slight film grain, professional headshot`,
+    explanation: "Specifying camera gear, lens mm, and film stock triggers photorealism. Lighting placement creates 3D depth.",
+    example: "Generates a magazine-quality portrait indistinguishable from a real photo shoot.",
+    tips: "Replace [variables] with specifics. Add 'golden hour' for warm outdoor light or 'studio softbox' for clean product look.",
+    difficulty: "Beginner", tool: "Midjourney / DALL·E 3"
+  },
+  {
+    id: 2, category: "Image Generation", title: "Product on White Background",
+    prompt: `[Product name] on a pure white background, professional product photography, studio lighting, soft shadows, hyper-detailed, commercial photography, no clutter, centered composition, high resolution`,
+    explanation: "Clean backgrounds + studio lighting mimics actual e-commerce photography setups.",
+    example: "Shopify-ready product image that looks like a $500 photo shoot.",
+    tips: "Add 'floating in air' for a modern e-commerce feel. Specify material: 'matte black aluminum' for tech products.",
+    difficulty: "Beginner", tool: "Midjourney / Stable Diffusion"
+  },
+  {
+    id: 3, category: "Image Generation", title: "Sci-Fi Landscape",
+    prompt: `Futuristic city on [planet name], bioluminescent plants, twin moons, cyberpunk architecture meets organic alien design, volumetric god rays, mist, ultra-wide angle, concept art, by Syd Mead and Simon Stålenhag, trending on ArtStation`,
+    explanation: "Referencing specific concept artists gives the model a clear stylistic target. 'Trending on ArtStation' boosts quality.",
+    example: "Epic game-cover quality environment art in under 30 seconds.",
+    tips: "Swap artist names for different vibes: 'by Moebius' = retro French comics, 'by Craig Mullins' = painterly realism.",
+    difficulty: "Intermediate", tool: "Midjourney"
+  },
+  // Handwritten Notes
+  {
+    id: 4, category: "Handwritten Notes", title: "Concept Summary Note",
+    prompt: `Summarize [TOPIC] into handwritten-style study notes. Format as: 1) Big idea in one sentence, 2) 5 bullet points of key facts, 3) One analogy to explain it simply, 4) 3 exam-style questions with answers. Use simple language. Imagine teaching a smart 14-year-old.`,
+    explanation: "The 'teach a 14-year-old' framing forces simplicity without losing accuracy. Structured format makes notes scannable.",
+    example: "Perfect for creating OneNote or Notion study pages for exams.",
+    tips: "Add 'include memory tricks (mnemonics)' for better retention. Request 'add emoji per section' for visual breaks.",
+    difficulty: "Beginner", tool: "ChatGPT / Claude"
+  },
+  {
+    id: 5, category: "Handwritten Notes", title: "Cornell Notes Template",
+    prompt: `Create Cornell-style notes for [TOPIC/LECTURE]. Format: Left column (cues/questions, 25%), Right column (detailed notes, 75%), Bottom section (summary paragraph). Include key terms, definitions, and 3 self-test questions. Make it exam-ready.`,
+    explanation: "Cornell method is proven by research to improve recall by 30%+. This prompt replicates it digitally.",
+    example: "Ready-to-print study sheet for university exams.",
+    tips: "Paste your lecture transcript or textbook paragraph before this prompt for personalized notes.",
+    difficulty: "Beginner", tool: "ChatGPT / Claude"
+  },
+  // Video Creation
+  {
+    id: 6, category: "Video Creation", title: "YouTube Script (Hook-first)",
+    prompt: `Write a YouTube script for a [LENGTH]-minute video about [TOPIC]. 
+Structure:
+- HOOK (0-15s): Start with a shocking stat or provocative question. NO intro yet.
+- PROMISE (15-30s): Tell them exactly what they'll learn
+- CONTENT: 3 main points with transitions
+- CTA (last 30s): Subscribe + next video teaser
+Tone: [conversational/educational/entertaining]. Target audience: [AUDIENCE].`,
+    explanation: "Front-loading the hook exploits YouTube's 30-second retention drop-off window. Promise-delivery structure keeps viewers.",
+    example: "A complete, ready-to-film script with natural pacing and chapter markers.",
+    tips: "Add 'include B-roll suggestions in brackets' for editors. Add 'write in [YOUR NAME]'s style' with examples for voice matching.",
+    difficulty: "Intermediate", tool: "ChatGPT / Claude"
+  },
+  {
+    id: 7, category: "Video Creation", title: "Viral Reel / TikTok Script",
+    prompt: `Create a 30-60 second viral [platform: TikTok/Reel/Short] script about [TOPIC].
+Rules: 
+- First 3 words must stop the scroll (use curiosity gap)
+- Use pattern interrupts every 7 seconds
+- One surprising fact or twist
+- End with open loop (make them want part 2)
+- Casual, fast-paced language
+- Include [trending sound/music] cue suggestions`,
+    explanation: "Pattern interrupts prevent swiping. Open loops leverage the Zeigarnik effect — unfinished stories demand resolution.",
+    example: "A scroll-stopping script optimized for the algorithm's watch-time metric.",
+    tips: "Replace [TOPIC] with your niche. Works great for educational content: 'Did you know ChatGPT can...'",
+    difficulty: "Beginner", tool: "ChatGPT"
+  },
+  // Voice Generation
+  {
+    id: 8, category: "Voice Generation", title: "Professional Explainer Narration",
+    prompt: `Write a voiceover script for a [LENGTH]-minute explainer video about [TOPIC]. 
+Style: Warm, confident, authoritative but approachable. 
+Format: Short sentences (max 12 words). 
+Add [PAUSE] markers for natural breathing. 
+Include emphasis markers like *this word* for inflection.
+Reading speed: 130 words per minute.
+Avoid jargon. Target: general audience age 25-45.`,
+    explanation: "130 WPM is the optimal narration speed for comprehension. Pause markers prevent robotic delivery in TTS tools.",
+    example: "Perfect for ElevenLabs or Murf AI — paste directly and render professional narration.",
+    tips: "Add 'use second-person (you/your) throughout' for higher engagement. For ElevenLabs, use 'Bella' voice with stability 0.75.",
+    difficulty: "Intermediate", tool: "ElevenLabs / Murf AI"
+  },
+  // SEO Captions
+  {
+    id: 9, category: "SEO Captions", title: "Instagram Caption + Hashtags",
+    prompt: `Write an Instagram caption for [TOPIC/POST DESCRIPTION].
+Requirements:
+- Hook in first line (no 'more' cut-off)  
+- 150-200 words total
+- 1-2 relevant emojis (not excessive)
+- Include soft CTA (question to drive comments)
+- 30 hashtags: 10 niche (under 100K posts), 10 medium (100K-1M), 10 broad
+- Add ALT text description for accessibility
+Target audience: [AUDIENCE]. Brand voice: [VOICE].`,
+    explanation: "The 3-tier hashtag strategy ensures discovery across competition levels. Questions in CTAs boost comments which signal algorithm.",
+    example: "A complete, post-ready caption that maximizes reach and saves 20 minutes.",
+    tips: "Research your 10 niche hashtags monthly — they change. Add 'avoid banned hashtags' for safety.",
+    difficulty: "Beginner", tool: "ChatGPT / Claude"
+  },
+  {
+    id: 10, category: "SEO Captions", title: "YouTube SEO Description",
+    prompt: `Write a YouTube video description for a video titled: "[VIDEO TITLE]"
+Include:
+- First 2 lines: must contain primary keyword naturally (shown before fold)
+- 200-300 word summary with LSI keywords
+- Timestamps (I'll add times, use placeholder format)
+- Links section (my channel, socials, tools mentioned)
+- 3-5 hashtags at the bottom (YouTube-style #tag)
+Primary keyword: [KEYWORD]. Secondary keywords: [KEYWORD2, KEYWORD3]`,
+    explanation: "YouTube indexes the first 150 chars heavily. LSI keywords (semantically related terms) expand video's topic relevance.",
+    example: "SEO-ready description that helps your video rank for multiple search terms.",
+    tips: "Use TubeBuddy or VidIQ to research LSI keywords first. Paste them into the prompt for better results.",
+    difficulty: "Intermediate", tool: "ChatGPT"
+  },
+  // Professional Photo
+  {
+    id: 11, category: "Professional Photo Enhancement", title: "LinkedIn Headshot Upgrade",
+    prompt: `Transform this casual photo into a professional LinkedIn headshot. 
+Apply: Clean background (solid light gray or gradient), enhance skin naturally without plastic look, adjust lighting to simulate soft studio setup, sharpen eyes, remove distractions. 
+Style: Corporate-friendly, approachable, confident.
+Keep face 100% authentic — only environment and lighting changes.`,
+    explanation: "Specifying 'keep face authentic' prevents AI from morphing features. Background + lighting transforms perceived professionalism.",
+    example: "A $200 headshot result from a selfie — used by 50,000+ LinkedIn users.",
+    tips: "Use with Adobe Firefly Generative Fill or Canva's background remover. Upload to Remini first to upscale if photo is low-res.",
+    difficulty: "Beginner", tool: "Adobe Firefly / Canva AI"
+  },
+  // Study & Notes
+  {
+    id: 12, category: "Study & Notes", title: "Spaced Repetition Flashcards",
+    prompt: `Convert this content into 20 spaced-repetition flashcards: [PASTE CONTENT]
+
+Format each card:
+FRONT: One clear question (Bloom's taxonomy level: [recall/comprehension/application])
+BACK: Concise answer (max 2 sentences) + one memory hook
+
+Group by: Core concepts, formulas, key terms, examples
+Mark difficulty: ★ easy ★★ medium ★★★ hard`,
+    explanation: "Bloom's taxonomy levels ensure you're testing understanding, not just memorization. Memory hooks improve long-term retention by 40%.",
+    example: "Import-ready flashcard set for Anki, Quizlet, or Notion.",
+    tips: "After generating, sort ★★★ cards to review first. Set Anki intervals: 1d, 3d, 7d, 21d for optimal spacing.",
+    difficulty: "Beginner", tool: "ChatGPT / Claude"
+  },
+  {
+    id: 13, category: "Study & Notes", title: "Exam Cheat Sheet",
+    prompt: `Create the ultimate 1-page cheat sheet for [SUBJECT/EXAM].
+Include:
+- Top 10 formulas or rules (with when to use each)
+- 5 most commonly tested concepts
+- 3 tricky distinctions students get wrong
+- Memory tricks for hard-to-remember facts
+- Quick reference table for [specific subtopic]
+Format: Dense but scannable. Use symbols, abbreviations, tables.`,
+    explanation: "Constraining to one page forces prioritization of only the highest-yield content — what actually appears on exams.",
+    example: "Print-ready reference card for any subject from statistics to history.",
+    tips: "Add 'based on [specific exam board e.g. Cambridge, AQA, MDCAT]' for exam-specific content.",
+    difficulty: "Beginner", tool: "ChatGPT / Claude"
+  },
+  // Business & Freelancing
+  {
+    id: 14, category: "Business & Freelancing", title: "Cold Outreach Email",
+    prompt: `Write a cold outreach email for [YOUR SERVICE] targeting [TARGET CLIENT TYPE].
+Rules:
+- Subject line: Under 50 chars, personalized, no clickbait
+- Opening: Reference something specific about their business (leave [RESEARCH] placeholder)
+- Problem: Name their exact pain point without being presumptuous  
+- Solution: What you offer in 1-2 sentences
+- Social proof: One specific result you've achieved (I'll fill in)
+- CTA: Single low-friction ask (15-minute call, not "hire me")
+- Length: Under 150 words
+Tone: Confident peer, not desperate vendor.`,
+    explanation: "Under 150 words respects busy inboxes. Single CTA reduces decision paralysis. Peer tone gets replies; vendor tone gets deleted.",
+    example: "A tested outreach template with 30-40% reply rates when personalized properly.",
+    tips: "Personalize the [RESEARCH] placeholder with 1 specific fact about their business. That alone 3x reply rates.",
+    difficulty: "Intermediate", tool: "ChatGPT / Claude"
+  },
+  {
+    id: 15, category: "Business & Freelancing", title: "Freelance Proposal",
+    prompt: `Write a winning freelance proposal for this job posting: [PASTE JOB POST]
+
+My background: [YOUR SKILLS & EXPERIENCE]
+
+Structure:
+1. Opening line that proves I read the brief (reference specific detail)
+2. Why I'm the right fit (relevant experience only)
+3. My approach to this specific project (3 steps)
+4. Timeline and deliverables
+5. Investment (price framing, not just numbers)
+6. Low-risk CTA (discovery call or small first step)
+
+Avoid: Generic praise, listing every skill, desperation signals.`,
+    explanation: "Proving you read the brief filters you from the 90% who send templates. Approach section shows expertise before they hire.",
+    example: "A proposal framework that wins contracts — not the cheapest, the most trusted.",
+    tips: "Keep proposals under 400 words. Clients skim. Bold the 3 most important sentences.",
+    difficulty: "Intermediate", tool: "Claude / ChatGPT"
+  },
+];
+
+const WORKFLOWS = [
+  {
+    id: 1,
+    title: "PDF → Notes + Quiz + Flashcards",
+    description: "Turn any PDF (textbook, report, research paper) into a complete study system in under 10 minutes.",
+    category: "Study",
+    difficulty: "Beginner",
+    timeEstimate: "10 min",
+    tools: ["ChatGPT / Claude", "Quizlet or Anki", "Notion (optional)"],
+    result: "Structured notes, 20 flashcards, and a 10-question quiz — ready to study.",
+    steps: [
+      { step: 1, title: "Extract text from PDF", desc: "Copy the PDF text or use ChatPDF/Claude to upload directly. For scanned PDFs, use Adobe Acrobat OCR first.", icon: "📄" },
+      { step: 2, title: "Generate structured notes", desc: "Paste text into Claude with: 'Summarize this into structured notes with headings, key points, and examples. Format for easy studying.'", icon: "📝" },
+      { step: 3, title: "Create quiz questions", desc: "Follow up with: 'Now create 10 multiple-choice questions (with answers) testing the most important concepts.'", icon: "❓" },
+      { step: 4, title: "Generate flashcards", desc: "Then: 'Convert the key terms and concepts into 20 flashcard pairs (Question | Answer format).'", icon: "🃏" },
+      { step: 5, title: "Import and study", desc: "Copy flashcards into Quizlet's import tool. Copy quiz into Notion or print. Set your first Anki review session.", icon: "✅" },
+    ]
+  },
+  {
+    id: 2,
+    title: "Viral Instagram Post using AI",
+    description: "Go from blank page to a ready-to-post Instagram carousel or image post with caption and hashtags.",
+    category: "Marketing",
+    difficulty: "Beginner",
+    timeEstimate: "20 min",
+    tools: ["ChatGPT", "Canva AI", "Remove.bg"],
+    result: "A polished, algorithm-optimized Instagram post with caption and 30 hashtags.",
+    steps: [
+      { step: 1, title: "Find your angle", desc: "Ask ChatGPT: 'Give me 10 viral Instagram post ideas for [your niche]. Focus on surprising facts, controversial opinions, or how-to carousels.'", icon: "💡" },
+      { step: 2, title: "Write the caption", desc: "Use our SEO Caption prompt from the Prompt Library. Fill in your topic and audience.", icon: "✍️" },
+      { step: 3, title: "Design the visual", desc: "Open Canva. Use 'Instagram Post' template. Use Canva AI 'Magic Media' or paste a Midjourney image. Keep text minimal — one big hook headline.", icon: "🎨" },
+      { step: 4, title: "Optimize the image", desc: "Remove backgrounds with Remove.bg if needed. Use Canva's background remover. Check that text is readable on mobile (preview on phone).", icon: "📱" },
+      { step: 5, title: "Post at peak time", desc: "Schedule via Meta Business Suite for your audience's peak time (usually 6–9 PM local). Add location tag and tag relevant accounts.", icon: "🚀" },
+    ]
+  },
+  {
+    id: 3,
+    title: "Idea → Script → Video → Voiceover",
+    description: "Full content pipeline from a raw idea to a publishable video with professional narration.",
+    category: "Content Creation",
+    difficulty: "Intermediate",
+    timeEstimate: "45 min",
+    tools: ["ChatGPT", "Runway ML or Pika", "ElevenLabs", "CapCut"],
+    result: "A complete short-form video (60-90s) with AI visuals and professional voiceover.",
+    steps: [
+      { step: 1, title: "Develop the idea", desc: "Ask: 'Expand this idea into a 60-second video concept: [YOUR IDEA]. Give me the hook, 3 key points, and a memorable ending.'", icon: "🧠" },
+      { step: 2, title: "Write the script", desc: "Use our 'Viral Reel Script' prompt from the library. Write for speaking, not reading — short sentences, natural pauses.", icon: "📜" },
+      { step: 3, title: "Generate voiceover", desc: "Paste script into ElevenLabs. Choose a voice that matches your brand. Download the MP3. Aim for 130-150 WPM pacing.", icon: "🎙️" },
+      { step: 4, title: "Create visuals", desc: "Use Runway ML Gen-2 or Pika Labs to generate video clips from scene descriptions in your script. Generate 5-8 short clips (3-5s each).", icon: "🎬" },
+      { step: 5, title: "Edit and export", desc: "Import clips + voiceover into CapCut. Sync clips to narration. Add captions (CapCut auto-captions). Add background music at -15db. Export 1080x1920.", icon: "✂️" },
+    ]
+  },
+  {
+    id: 4,
+    title: "Professional LinkedIn Photo from Selfie",
+    description: "Transform any decent selfie into a polished professional headshot using free and freemium AI tools.",
+    category: "Personal Brand",
+    difficulty: "Beginner",
+    timeEstimate: "15 min",
+    tools: ["Remini", "Adobe Firefly", "Canva", "Remove.bg"],
+    result: "A LinkedIn-ready headshot that projects confidence and professionalism.",
+    steps: [
+      { step: 1, title: "Take the right selfie", desc: "Stand near a window for natural light. Look slightly above camera level. Wear professional clothes. Plain background is fine — AI will replace it.", icon: "🤳" },
+      { step: 2, title: "Upscale and enhance", desc: "Upload to Remini (free app). Use 'Enhance Photo' and 'Face Enhance'. This sharpens details and fixes blur before other edits.", icon: "✨" },
+      { step: 3, title: "Remove background", desc: "Upload enhanced photo to Remove.bg (free). Download the transparent PNG. Check edges — re-upload if hair edges look cut off.", icon: "✂️" },
+      { step: 4, title: "Add professional background", desc: "Open Canva. Create a 400x400 square. Add a solid light gray (#F5F5F5) or subtle gradient background. Place your transparent photo on top.", icon: "🖼️" },
+      { step: 5, title: "Final polish", desc: "In Canva, apply a subtle brightness/contrast boost (+10 each). Download as PNG (not JPG). Upload to LinkedIn. Your profile views will increase.", icon: "💼" },
+    ]
+  },
+];
+
+const CATEGORIES = {
+  tools: ["All", "Writing", "Image", "Video", "Voice", "Coding", "Productivity", "Marketing"],
+  prompts: ["All", "Image Generation", "Handwritten Notes", "Video Creation", "Voice Generation", "SEO Captions", "Professional Photo Enhancement", "Study & Notes", "Business & Freelancing"],
+  workflows: ["All", "Study", "Marketing", "Content Creation", "Personal Brand"],
+};
+
+// ─── COMPONENTS ──────────────────────────────────────────────────────────────
+
+const CopyButton = ({ text }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button onClick={copy} style={{
+      background: copied ? "#10b981" : "var(--accent)",
+      color: "#fff",
+      border: "none",
+      borderRadius: "8px",
+      padding: "6px 14px",
+      fontSize: "12px",
+      fontWeight: "600",
+      cursor: "pointer",
+      transition: "all 0.2s",
+      display: "flex",
+      alignItems: "center",
+      gap: "5px",
+      letterSpacing: "0.3px"
+    }}>
+      {copied ? "✓ Copied!" : "⎘ Copy"}
+    </button>
+  );
+};
+
+const BookmarkButton = ({ id, type }) => {
+  const key = `bm_${type}_${id}`;
+  const [saved, setSaved] = useState(() => localStorage.getItem(key) === "1");
+  const toggle = () => {
+    const next = !saved;
+    setSaved(next);
+    next ? localStorage.setItem(key, "1") : localStorage.removeItem(key);
+  };
+  return (
+    <button onClick={toggle} title={saved ? "Remove bookmark" : "Bookmark"} style={{
+      background: "transparent",
+      border: "none",
+      fontSize: "18px",
+      cursor: "pointer",
+      padding: "4px",
+      transition: "transform 0.2s",
+      filter: saved ? "none" : "grayscale(1) opacity(0.4)",
+    }}>🔖</button>
+  );
+};
+
+const DifficultyBadge = ({ level }) => {
+  const colors = { Beginner: "#10b981", Intermediate: "#f59e0b", Advanced: "#ef4444" };
+  return (
+    <span style={{
+      background: colors[level] + "22",
+      color: colors[level],
+      border: `1px solid ${colors[level]}44`,
+      borderRadius: "20px",
+      padding: "2px 10px",
+      fontSize: "11px",
+      fontWeight: "700",
+      letterSpacing: "0.5px"
+    }}>{level}</span>
+  );
+};
+
+const FlowStep = ({ step, total }) => (
+  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1, minWidth: "120px" }}>
+    <div style={{
+      width: "44px", height: "44px", borderRadius: "50%",
+      background: "linear-gradient(135deg, var(--accent), var(--accent2))",
+      display: "flex", alignItems: "center", justifyContent: "center",
+      fontSize: "20px", boxShadow: "0 4px 15px var(--accent)44", marginBottom: "8px"
+    }}>{step.icon}</div>
+    <div style={{ textAlign: "center" }}>
+      <div style={{ fontSize: "11px", fontWeight: "700", color: "var(--accent)", letterSpacing: "1px", textTransform: "uppercase", marginBottom: "3px" }}>Step {step.step}</div>
+      <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text)", lineHeight: "1.4" }}>{step.title}</div>
+    </div>
+    {step.step < total && (
+      <div style={{ position: "absolute", top: "22px", right: "-20px", color: "var(--textMuted)", fontSize: "18px", fontWeight: "300" }}>→</div>
+    )}
+  </div>
+);
+
+// ─── MAIN APP ────────────────────────────────────────────────────────────────
+
+export default function App() {
+  const [dark, setDark] = useState(true);
+  const [page, setPage] = useState("home");
+  const [search, setSearch] = useState("");
+  const [toolCat, setToolCat] = useState("All");
+  const [promptCat, setPromptCat] = useState("All");
+  const [workflowCat, setWorkflowCat] = useState("All");
+  const [expandedPrompt, setExpandedPrompt] = useState(null);
+  const [expandedWorkflow, setExpandedWorkflow] = useState(null);
+  const [email, setEmail] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const topRef = useRef(null);
+
+  const theme = {
+    bg: dark ? "#0a0a0f" : "#f8f8fc",
+    surface: dark ? "#13131f" : "#ffffff",
+    surface2: dark ? "#1a1a2e" : "#f0f0fa",
+    border: dark ? "#ffffff14" : "#0000000f",
+    text: dark ? "#f0f0f8" : "#0a0a1a",
+    textMuted: dark ? "#8888aa" : "#666680",
+    accent: "#6c63ff",
+    accent2: "#ff6b9d",
+    accent3: "#00d4aa",
+    cardHover: dark ? "#1e1e30" : "#f5f5ff",
+  };
+
+  useEffect(() => {
+    const root = document.documentElement;
+    Object.entries(theme).forEach(([k, v]) => root.style.setProperty(`--${k}`, v));
+    document.body.style.background = theme.bg;
+    document.body.style.color = theme.text;
+  }, [dark]);
+
+  const navigate = (p) => {
+    setPage(p);
+    setMobileNav(false);
+    setSearch("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const filteredTools = useMemo(() => TOOLS.filter(t =>
+    (toolCat === "All" || t.category === toolCat) &&
+    (t.name.toLowerCase().includes(search.toLowerCase()) || t.desc.toLowerCase().includes(search.toLowerCase()))
+  ), [toolCat, search]);
+
+  const filteredPrompts = useMemo(() => PROMPTS.filter(p =>
+    (promptCat === "All" || p.category === promptCat) &&
+    (p.title.toLowerCase().includes(search.toLowerCase()) || p.prompt.toLowerCase().includes(search.toLowerCase()) || p.category.toLowerCase().includes(search.toLowerCase()))
+  ), [promptCat, search]);
+
+  const filteredWorkflows = useMemo(() => WORKFLOWS.filter(w =>
+    (workflowCat === "All" || w.category === workflowCat) &&
+    (w.title.toLowerCase().includes(search.toLowerCase()) || w.description.toLowerCase().includes(search.toLowerCase()))
+  ), [workflowCat, search]);
+
+  const css = `
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600&display=swap');
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { scroll-behavior: smooth; }
+    body { font-family: 'Outfit', sans-serif; transition: background 0.3s, color 0.3s; }
+    h1,h2,h3,h4 { font-family: 'Syne', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #6c63ff55; border-radius: 3px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; transition: all 0.25s cubic-bezier(.4,0,.2,1); }
+    .card:hover { background: var(--cardHover); box-shadow: 0 8px 40px #6c63ff18; transform: translateY(-2px); border-color: #6c63ff33; }
+    .nav-link { background: none; border: none; cursor: pointer; font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 500; color: var(--textMuted); padding: 8px 14px; border-radius: 8px; transition: all 0.2s; }
+    .nav-link:hover, .nav-link.active { color: var(--text); background: var(--surface2); }
+    .cat-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 16px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; color: var(--textMuted); font-family: 'Outfit', sans-serif; white-space: nowrap; }
+    .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 4px 15px #6c63ff44; }
+    .cat-btn:hover:not(.active) { border-color: var(--accent); color: var(--text); }
+    .search-input { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px 12px 44px; font-size: 15px; color: var(--text); outline: none; width: 100%; transition: border-color 0.2s; font-family: 'Outfit', sans-serif; }
+    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #6c63ff22; }
+    .search-input::placeholder { color: var(--textMuted); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; border-radius: 12px; padding: 14px 28px; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.25s; font-family: 'Outfit', sans-serif; letter-spacing: 0.3px; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px #6c63ff55; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); border-radius: 12px; padding: 12px 24px; color: var(--text); font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: 'Outfit', sans-serif; }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .expand-btn { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 13px; font-weight: 600; padding: 0; display: flex; align-items: center; gap: 4px; font-family: 'Outfit', sans-serif; }
+    .tag { background: var(--accent)18; color: var(--accent); border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; }
+    .tag2 { background: var(--accent2)18; color: var(--accent2); border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
+    .tag3 { background: var(--accent3)18; color: var(--accent3); border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .float { animation: float 4s ease-in-out infinite; }
+    @media (max-width: 768px) {
+      .desktop-nav { display: none !important; }
+      .mobile-menu-btn { display: flex !important; }
+      .hero-title { font-size: 36px !important; }
+      .section-title { font-size: 26px !important; }
+      .grid-3 { grid-template-columns: 1fr !important; }
+      .grid-2 { grid-template-columns: 1fr !important; }
+    }
+  `;
+
+  // ── NAV ───────────────────────────────────────────────────────────────────
+  const Nav = () => (
+    <nav style={{
+      position: "sticky", top: 0, zIndex: 1000,
+      background: dark ? "rgba(10,10,15,0.92)" : "rgba(248,248,252,0.92)",
+      backdropFilter: "blur(20px)",
+      borderBottom: `1px solid var(--border)`,
+      padding: "0 24px",
+    }}>
+      <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", height: "60px", gap: "8px" }}>
+        <button onClick={() => navigate("home")} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", marginRight: "16px" }}>
+          <div style={{
+            width: "32px", height: "32px", borderRadius: "10px",
+            background: "linear-gradient(135deg, var(--accent), var(--accent2))",
+            display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px"
+          }}>⚡</div>
+          <span style={{ fontFamily: "Syne, sans-serif", fontWeight: "800", fontSize: "17px", color: "var(--text)", letterSpacing: "-0.5px" }}>
+            AI<span style={{ color: "var(--accent)" }}>Mastery</span>Hub
+          </span>
+        </button>
+        <div className="desktop-nav" style={{ display: "flex", gap: "2px", flex: 1 }}>
+          {[["home","Home"],["tools","Tools"],["prompts","Prompts"],["workflows","Workflows"]].map(([p, l]) => (
+            <button key={p} className={`nav-link ${page === p ? "active" : ""}`} onClick={() => navigate(p)}>{l}</button>
+          ))}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" }}>
+          <button onClick={() => setDark(!dark)} style={{
+            background: "var(--surface2)", border: "1px solid var(--border)",
+            borderRadius: "8px", padding: "7px 10px", cursor: "pointer", fontSize: "16px"
+          }}>{dark ? "☀️" : "🌙"}</button>
+          <button className="btn-primary" style={{ padding: "8px 18px", fontSize: "13px" }} onClick={() => navigate("prompts")}>
+            Get Free Prompts
+          </button>
+          <button className="mobile-menu-btn" onClick={() => setMobileNav(!mobileNav)} style={{
+            display: "none", background: "var(--surface2)", border: "1px solid var(--border)",
+            borderRadius: "8px", padding: "8px 10px", cursor: "pointer", fontSize: "16px"
+          }}>☰</button>
+        </div>
+      </div>
+      {mobileNav && (
+        <div style={{ borderTop: `1px solid var(--border)`, padding: "12px", display: "flex", flexDirection: "column", gap: "4px" }}>
+          {[["home","🏠 Home"],["tools","🔧 Tools"],["prompts","💬 Prompts"],["workflows","⚙️ Workflows"]].map(([p, l]) => (
+            <button key={p} className={`nav-link ${page === p ? "active" : ""}`} onClick={() => navigate(p)} style={{ textAlign: "left" }}>{l}</button>
+          ))}
+        </div>
+      )}
+    </nav>
+  );
+
+  // ── HOME PAGE ──────────────────────────────────────────────────────────────
+  const HomePage = () => (
+    <div className="fade-in">
+      {/* Hero */}
+      <div style={{
+        background: dark
+          ? "radial-gradient(ellipse 80% 60% at 50% -20%, #6c63ff22 0%, transparent 70%), radial-gradient(ellipse 60% 40% at 80% 50%, #ff6b9d11 0%, transparent 60%)"
+          : "radial-gradient(ellipse 80% 60% at 50% -20%, #6c63ff11 0%, transparent 70%)",
+        padding: "80px 24px 100px",
+        textAlign: "center",
+        position: "relative", overflow: "hidden"
+      }}>
+        <div style={{ maxWidth: "800px", margin: "0 auto" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "var(--accent)18", border: "1px solid var(--accent)33", borderRadius: "20px", padding: "6px 16px", fontSize: "13px", color: "var(--accent)", fontWeight: "600", marginBottom: "28px", letterSpacing: "0.5px" }}>
+            ✦ 100+ AI Tools · 50+ Prompts · Step-by-Step Workflows
+          </div>
+          <h1 className="hero-title" style={{ fontSize: "58px", fontWeight: "800", lineHeight: "1.1", letterSpacing: "-2px", color: "var(--text)", marginBottom: "20px" }}>
+            Master AI.<br />
+            <span style={{ background: "linear-gradient(135deg, var(--accent), var(--accent2))", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+              Get Real Results.
+            </span>
+          </h1>
+          <p style={{ fontSize: "18px", lineHeight: "1.7", color: "var(--textMuted)", maxWidth: "560px", margin: "0 auto 36px", fontWeight: "400" }}>
+            Curated AI tools, battle-tested prompts, and visual workflows for students, freelancers, and creators who want practical outcomes — not theory.
+          </p>
+          <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+            <button className="btn-primary" onClick={() => navigate("prompts")} style={{ fontSize: "16px", padding: "16px 32px" }}>
+              Explore Prompt Library →
+            </button>
+            <button className="btn-ghost" onClick={() => navigate("tools")}>
+              Browse AI Tools
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: "32px", justifyContent: "center", marginTop: "52px", flexWrap: "wrap" }}>
+            {[["100+", "AI Tools"], ["50+", "Prompts"], ["4", "Workflows"], ["Free", "Forever"]].map(([n, l]) => (
+              <div key={l} style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "28px", fontWeight: "800", fontFamily: "Syne, sans-serif", background: "linear-gradient(135deg, var(--accent), var(--accent2))", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{n}</div>
+                <div style={{ fontSize: "13px", color: "var(--textMuted)", fontWeight: "500" }}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Feature Cards */}
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "60px 24px" }}>
+        <div style={{ textAlign: "center", marginBottom: "48px" }}>
+          <h2 className="section-title" style={{ fontSize: "36px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)", marginBottom: "12px" }}>
+            Everything you need to go from <span style={{ color: "var(--accent)" }}>beginner → expert</span>
+          </h2>
+          <p style={{ color: "var(--textMuted)", fontSize: "16px", maxWidth: "480px", margin: "0 auto" }}>Three sections. Infinite possibilities.</p>
+        </div>
+        <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "20px" }}>
+          {[
+            { icon: "🔧", title: "AI Tools Directory", desc: "Discover 100+ trending AI tools organized by category. Each with honest pros/cons, use cases, and direct links — no fluff.", cta: "Browse Tools", page: "tools", color: "var(--accent)" },
+            { icon: "💬", title: "Prompt Library", desc: "Battle-tested prompts for images, videos, writing, business, and more. Each with explanations, examples, and customization tips.", cta: "Get Prompts", page: "prompts", color: "var(--accent2)" },
+            { icon: "⚙️", title: "Step-by-Step Workflows", desc: "Visual, guided workflows that take you from idea to result. Tools, steps, and expected outputs — all in one place.", cta: "See Workflows", page: "workflows", color: "var(--accent3)" },
+          ].map(f => (
+            <div key={f.title} className="card" style={{ padding: "28px", cursor: "pointer" }} onClick={() => navigate(f.page)}>
+              <div style={{ fontSize: "36px", marginBottom: "16px" }} className="float">{f.icon}</div>
+              <h3 style={{ fontSize: "20px", fontWeight: "700", color: "var(--text)", marginBottom: "10px", letterSpacing: "-0.5px" }}>{f.title}</h3>
+              <p style={{ color: "var(--textMuted)", fontSize: "14px", lineHeight: "1.7", marginBottom: "20px" }}>{f.desc}</p>
+              <button onClick={() => navigate(f.page)} style={{ background: f.color + "18", border: `1px solid ${f.color}33`, borderRadius: "8px", padding: "8px 18px", color: f.color, fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>
+                {f.cta} →
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Prompt of the Day */}
+      <div style={{ background: "var(--surface2)", borderTop: `1px solid var(--border)`, borderBottom: `1px solid var(--border)`, padding: "60px 24px" }}>
+        <div style={{ maxWidth: "800px", margin: "0 auto" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "24px", justifyContent: "center" }}>
+            <span style={{ fontSize: "24px" }}>🌟</span>
+            <span style={{ fontSize: "13px", fontWeight: "700", color: "var(--accent)", letterSpacing: "2px", textTransform: "uppercase" }}>Prompt of the Day</span>
+          </div>
+          <div className="card" style={{ padding: "28px", position: "relative" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
+              <div>
+                <h3 style={{ fontSize: "20px", fontWeight: "700", color: "var(--text)", marginBottom: "6px" }}>Cold Outreach Email</h3>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <span className="tag">Business & Freelancing</span>
+                  <DifficultyBadge level="Intermediate" />
+                </div>
+              </div>
+              <CopyButton text={PROMPTS[13].prompt} />
+            </div>
+            <pre style={{ background: "var(--bg, var(--surface))", border: `1px solid var(--border)`, borderRadius: "10px", padding: "16px", fontSize: "13px", lineHeight: "1.8", color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: "monospace", opacity: 0.9, marginBottom: "14px" }}>
+              {PROMPTS[13].prompt}
+            </pre>
+            <p style={{ color: "var(--textMuted)", fontSize: "13px", lineHeight: "1.6" }}>💡 {PROMPTS[13].tips}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Featured Workflows */}
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "60px 24px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "32px" }}>
+          <h2 style={{ fontSize: "28px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)" }}>Featured Workflows</h2>
+          <button className="btn-ghost" style={{ fontSize: "13px", padding: "8px 18px" }} onClick={() => navigate("workflows")}>View all →</button>
+        </div>
+        <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "16px" }}>
+          {WORKFLOWS.slice(0, 2).map(w => (
+            <div key={w.id} className="card" style={{ padding: "24px", cursor: "pointer" }} onClick={() => { navigate("workflows"); setExpandedWorkflow(w.id); }}>
+              <div style={{ display: "flex", gap: "12px", alignItems: "flex-start", marginBottom: "12px" }}>
+                <div>
+                  <div style={{ display: "flex", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
+                    <span className="tag3">{w.category}</span>
+                    <DifficultyBadge level={w.difficulty} />
+                    <span style={{ color: "var(--textMuted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "3px" }}>⏱ {w.timeEstimate}</span>
+                  </div>
+                  <h3 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text)", marginBottom: "8px", letterSpacing: "-0.3px" }}>{w.title}</h3>
+                  <p style={{ color: "var(--textMuted)", fontSize: "13px", lineHeight: "1.6" }}>{w.description}</p>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {w.tools.map(t => <span key={t} style={{ background: "var(--surface2)", border: `1px solid var(--border)`, borderRadius: "6px", padding: "3px 9px", fontSize: "11px", color: "var(--textMuted)" }}>{t}</span>)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Email Subscribe */}
+      <div style={{ background: "linear-gradient(135deg, var(--accent)22, var(--accent2)11)", borderTop: `1px solid var(--accent)22`, borderBottom: `1px solid var(--accent)22`, padding: "60px 24px" }}>
+        <div style={{ maxWidth: "560px", margin: "0 auto", textAlign: "center" }}>
+          <div style={{ fontSize: "40px", marginBottom: "16px" }}>📬</div>
+          <h2 style={{ fontSize: "28px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)", marginBottom: "10px" }}>
+            Get weekly prompt packs — free
+          </h2>
+          <p style={{ color: "var(--textMuted)", fontSize: "15px", marginBottom: "28px", lineHeight: "1.6" }}>
+            10 curated prompts every week. No spam. Unsubscribe anytime.
+          </p>
+          {subscribed ? (
+            <div style={{ background: "#10b98122", border: "1px solid #10b98144", borderRadius: "12px", padding: "16px", color: "#10b981", fontWeight: "600" }}>
+              ✓ You're in! Check your inbox.
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+              <input
+                type="email" placeholder="your@email.com" value={email}
+                onChange={e => setEmail(e.target.value)}
+                style={{ background: "var(--surface)", border: `1px solid var(--border)`, borderRadius: "10px", padding: "12px 18px", fontSize: "15px", color: "var(--text)", outline: "none", flex: 1, minWidth: "220px", fontFamily: "Outfit, sans-serif" }}
+              />
+              <button className="btn-primary" onClick={() => { if (email.includes("@")) setSubscribed(true); }}>
+                Subscribe Free
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Trending Tools Preview */}
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "60px 24px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "32px" }}>
+          <h2 style={{ fontSize: "28px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)" }}>🔥 Trending Tools</h2>
+          <button className="btn-ghost" style={{ fontSize: "13px", padding: "8px 18px" }} onClick={() => navigate("tools")}>View all 100+ →</button>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "14px" }}>
+          {TOOLS.filter(t => t.trending).map(t => (
+            <a key={t.id} href={t.link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+              <div className="card" style={{ padding: "18px", display: "flex", gap: "12px", alignItems: "flex-start" }}>
+                <span style={{ fontSize: "24px" }}>{t.icon}</span>
+                <div>
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "4px" }}>
+                    <span style={{ fontSize: "14px", fontWeight: "700", color: "var(--text)" }}>{t.name}</span>
+                    <span className="tag2" style={{ fontSize: "10px", padding: "1px 7px" }}>Trending</span>
+                  </div>
+                  <span style={{ fontSize: "11px", color: "var(--accent)", fontWeight: "600", letterSpacing: "0.5px" }}>{t.category}</span>
+                  <p style={{ color: "var(--textMuted)", fontSize: "12px", lineHeight: "1.5", marginTop: "4px" }}>{t.desc.slice(0, 60)}...</p>
+                </div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── TOOLS PAGE ─────────────────────────────────────────────────────────────
+  const ToolsPage = () => (
+    <div className="fade-in" style={{ maxWidth: "1200px", margin: "0 auto", padding: "40px 24px" }}>
+      <div style={{ marginBottom: "36px" }}>
+        <h1 style={{ fontSize: "36px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)", marginBottom: "8px" }}>
+          AI Tools Directory <span style={{ color: "var(--textMuted)", fontWeight: "400", fontSize: "22px" }}>({TOOLS.length}+)</span>
+        </h1>
+        <p style={{ color: "var(--textMuted)", fontSize: "15px" }}>Curated tools with honest reviews. No hype, just what works.</p>
+      </div>
+      <div style={{ position: "relative", marginBottom: "20px" }}>
+        <span style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", fontSize: "18px", color: "var(--textMuted)" }}>🔍</span>
+        <input className="search-input" placeholder="Search tools..." value={search} onChange={e => setSearch(e.target.value)} />
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "28px" }}>
+        {CATEGORIES.tools.map(c => <button key={c} className={`cat-btn ${toolCat === c ? "active" : ""}`} onClick={() => setToolCat(c)}>{c}</button>)}
+      </div>
+      <div style={{ color: "var(--textMuted)", fontSize: "13px", marginBottom: "20px" }}>Showing {filteredTools.length} tools</div>
+      <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
+        {filteredTools.map(t => (
+          <div key={t.id} className="card" style={{ padding: "20px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px" }}>
+              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                <span style={{ fontSize: "24px" }}>{t.icon}</span>
+                <div>
+                  <div style={{ fontWeight: "700", color: "var(--text)", fontSize: "15px" }}>{t.name}</div>
+                  <span style={{ fontSize: "11px", color: "var(--accent)", fontWeight: "600" }}>{t.category}</span>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+                {t.trending && <span className="tag2" style={{ fontSize: "10px", padding: "2px 7px" }}>🔥</span>}
+                <BookmarkButton id={t.id} type="tool" />
+              </div>
+            </div>
+            <p style={{ color: "var(--textMuted)", fontSize: "13px", lineHeight: "1.6", marginBottom: "12px" }}>{t.desc}</p>
+            <div style={{ marginBottom: "12px" }}>
+              <div style={{ fontSize: "11px", fontWeight: "700", color: "var(--textMuted)", letterSpacing: "0.8px", textTransform: "uppercase", marginBottom: "5px" }}>Use Case</div>
+              <div style={{ fontSize: "12px", color: "var(--text)" }}>{t.useCase}</div>
+            </div>
+            <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "14px" }}>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: "700", color: "#10b981", marginBottom: "4px" }}>✓ Pros</div>
+                {t.pros.map(p => <div key={p} style={{ fontSize: "11px", color: "var(--textMuted)", marginBottom: "2px" }}>· {p}</div>)}
+              </div>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: "700", color: "#ef4444", marginBottom: "4px" }}>✗ Cons</div>
+                {t.cons.map(c => <div key={c} style={{ fontSize: "11px", color: "var(--textMuted)", marginBottom: "2px" }}>· {c}</div>)}
+              </div>
+            </div>
+            <a href={t.link} target="_blank" rel="noopener noreferrer" style={{
+              display: "block", textAlign: "center", background: "var(--accent)18", border: "1px solid var(--accent)33",
+              borderRadius: "8px", padding: "8px", color: "var(--accent)", fontSize: "13px", fontWeight: "600",
+              textDecoration: "none", transition: "all 0.2s"
+            }}>
+              Visit Tool →
+            </a>
+          </div>
+        ))}
+      </div>
+      {filteredTools.length === 0 && (
+        <div style={{ textAlign: "center", padding: "60px", color: "var(--textMuted)" }}>
+          <div style={{ fontSize: "48px", marginBottom: "12px" }}>🔍</div>
+          <div style={{ fontSize: "18px", fontWeight: "600" }}>No tools found for "{search}"</div>
+        </div>
+      )}
+    </div>
+  );
+
+  // ── PROMPTS PAGE ───────────────────────────────────────────────────────────
+  const PromptsPage = () => (
+    <div className="fade-in" style={{ maxWidth: "1100px", margin: "0 auto", padding: "40px 24px" }}>
+      <div style={{ marginBottom: "36px" }}>
+        <h1 style={{ fontSize: "36px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)", marginBottom: "8px" }}>
+          Prompt Library <span style={{ color: "var(--textMuted)", fontWeight: "400", fontSize: "22px" }}>({PROMPTS.length}+)</span>
+        </h1>
+        <p style={{ color: "var(--textMuted)", fontSize: "15px" }}>Battle-tested prompts with explanations. Copy, customize, and use.</p>
+      </div>
+      <div style={{ position: "relative", marginBottom: "20px" }}>
+        <span style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", fontSize: "18px", color: "var(--textMuted)" }}>🔍</span>
+        <input className="search-input" placeholder="Search prompts..." value={search} onChange={e => setSearch(e.target.value)} />
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "28px" }}>
+        {CATEGORIES.prompts.map(c => <button key={c} className={`cat-btn ${promptCat === c ? "active" : ""}`} onClick={() => setPromptCat(c)}>{c}</button>)}
+      </div>
+      <div style={{ color: "var(--textMuted)", fontSize: "13px", marginBottom: "20px" }}>Showing {filteredPrompts.length} prompts</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        {filteredPrompts.map(p => (
+          <div key={p.id} className="card" style={{ padding: "24px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <h3 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text)", marginBottom: "8px" }}>{p.title}</h3>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <span className="tag">{p.category}</span>
+                  <DifficultyBadge level={p.difficulty} />
+                  <span style={{ background: "var(--surface2)", border: "1px solid var(--border)", borderRadius: "6px", padding: "2px 9px", fontSize: "11px", color: "var(--textMuted)" }}>🤖 {p.tool}</span>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <BookmarkButton id={p.id} type="prompt" />
+                <CopyButton text={p.prompt} />
+              </div>
+            </div>
+            <pre style={{
+              background: dark ? "#0a0a0f" : "#f4f4f8", border: `1px solid var(--border)`,
+              borderRadius: "10px", padding: "16px", fontSize: "13px", lineHeight: "1.9",
+              color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word",
+              fontFamily: "'Outfit', monospace", marginBottom: "14px", opacity: 0.92
+            }}>{p.prompt}</pre>
+            <button className="expand-btn" onClick={() => setExpandedPrompt(expandedPrompt === p.id ? null : p.id)} style={{ marginBottom: expandedPrompt === p.id ? "14px" : "0" }}>
+              {expandedPrompt === p.id ? "▲ Less" : "▼ Why it works + tips"}
+            </button>
+            {expandedPrompt === p.id && (
+              <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", paddingTop: "4px" }}>
+                {[
+                  { label: "💡 Why It Works", val: p.explanation, bg: "var(--accent)0d", border: "var(--accent)22" },
+                  { label: "📋 Example Output", val: p.example, bg: "var(--accent3)0d", border: "var(--accent3)22" },
+                  { label: "🎨 Customization Tips", val: p.tips, bg: "var(--accent2)0d", border: "var(--accent2)22" },
+                ].map(({ label, val, bg, border }) => (
+                  <div key={label} style={{ background: bg, border: `1px solid ${border}`, borderRadius: "10px", padding: "14px" }}>
+                    <div style={{ fontSize: "12px", fontWeight: "700", color: "var(--textMuted)", marginBottom: "6px", letterSpacing: "0.5px" }}>{label}</div>
+                    <div style={{ fontSize: "13px", color: "var(--text)", lineHeight: "1.7" }}>{val}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {filteredPrompts.length === 0 && (
+        <div style={{ textAlign: "center", padding: "60px", color: "var(--textMuted)" }}>
+          <div style={{ fontSize: "48px", marginBottom: "12px" }}>💬</div>
+          <div style={{ fontSize: "18px", fontWeight: "600" }}>No prompts found for "{search}"</div>
+        </div>
+      )}
+    </div>
+  );
+
+  // ── WORKFLOWS PAGE ─────────────────────────────────────────────────────────
+  const WorkflowsPage = () => (
+    <div className="fade-in" style={{ maxWidth: "1100px", margin: "0 auto", padding: "40px 24px" }}>
+      <div style={{ marginBottom: "36px" }}>
+        <h1 style={{ fontSize: "36px", fontWeight: "800", letterSpacing: "-1px", color: "var(--text)", marginBottom: "8px" }}>
+          Step-by-Step Workflows
+        </h1>
+        <p style={{ color: "var(--textMuted)", fontSize: "15px" }}>Visual guides from idea to finished result. Every tool and step included.</p>
+      </div>
+      <div style={{ position: "relative", marginBottom: "20px" }}>
+        <span style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", fontSize: "18px", color: "var(--textMuted)" }}>🔍</span>
+        <input className="search-input" placeholder="Search workflows..." value={search} onChange={e => setSearch(e.target.value)} />
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "28px" }}>
+        {CATEGORIES.workflows.map(c => <button key={c} className={`cat-btn ${workflowCat === c ? "active" : ""}`} onClick={() => setWorkflowCat(c)}>{c}</button>)}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+        {filteredWorkflows.map(w => (
+          <div key={w.id} className="card" style={{ padding: "28px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <h3 style={{ fontSize: "21px", fontWeight: "800", color: "var(--text)", marginBottom: "8px", letterSpacing: "-0.5px" }}>{w.title}</h3>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <span className="tag3">{w.category}</span>
+                  <DifficultyBadge level={w.difficulty} />
+                  <span style={{ color: "var(--textMuted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "3px" }}>⏱ {w.timeEstimate}</span>
+                </div>
+              </div>
+              <BookmarkButton id={w.id} type="workflow" />
+            </div>
+            <p style={{ color: "var(--textMuted)", fontSize: "14px", lineHeight: "1.7", marginBottom: "16px" }}>{w.description}</p>
+            {/* Tools used */}
+            <div style={{ marginBottom: "20px" }}>
+              <div style={{ fontSize: "11px", fontWeight: "700", color: "var(--textMuted)", letterSpacing: "1px", textTransform: "uppercase", marginBottom: "8px" }}>Tools Used</div>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {w.tools.map(t => <span key={t} style={{ background: "var(--surface2)", border: `1px solid var(--border)`, borderRadius: "8px", padding: "4px 12px", fontSize: "12px", color: "var(--text)", fontWeight: "500" }}>{t}</span>)}
+              </div>
+            </div>
+            {/* Visual Flow */}
+            <div style={{ position: "relative", display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "8px", marginBottom: "20px" }}>
+              {w.steps.map((s, i) => (
+                <div key={s.step} style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                  <div style={{
+                    background: "var(--surface2)", border: `1px solid var(--border)`,
+                    borderRadius: "12px", padding: "14px 18px", textAlign: "center", minWidth: "110px"
+                  }}>
+                    <div style={{ fontSize: "22px", marginBottom: "6px" }}>{s.icon}</div>
+                    <div style={{ fontSize: "10px", fontWeight: "700", color: "var(--accent)", letterSpacing: "1px", textTransform: "uppercase" }}>Step {s.step}</div>
+                    <div style={{ fontSize: "12px", fontWeight: "600", color: "var(--text)", marginTop: "3px", lineHeight: "1.3" }}>{s.title}</div>
+                  </div>
+                  {i < w.steps.length - 1 && <div style={{ color: "var(--accent)", fontSize: "20px", fontWeight: "300", flexShrink: 0 }}>→</div>}
+                </div>
+              ))}
+            </div>
+            <button className="expand-btn" onClick={() => setExpandedWorkflow(expandedWorkflow === w.id ? null : w.id)}>
+              {expandedWorkflow === w.id ? "▲ Hide detailed steps" : "▼ Show detailed steps"}
+            </button>
+            {expandedWorkflow === w.id && (
+              <div style={{ marginTop: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                {w.steps.map(s => (
+                  <div key={s.step} style={{ display: "flex", gap: "16px", background: "var(--surface2)", border: `1px solid var(--border)`, borderRadius: "12px", padding: "16px" }}>
+                    <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "linear-gradient(135deg, var(--accent), var(--accent2))", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0 }}>{s.icon}</div>
+                    <div>
+                      <div style={{ fontWeight: "700", color: "var(--text)", fontSize: "14px", marginBottom: "5px" }}>Step {s.step}: {s.title}</div>
+                      <div style={{ color: "var(--textMuted)", fontSize: "13px", lineHeight: "1.7" }}>{s.desc}</div>
+                    </div>
+                  </div>
+                ))}
+                <div style={{ background: "var(--accent3)11", border: "1px solid var(--accent3)33", borderRadius: "12px", padding: "14px 18px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: "700", color: "var(--accent3)", letterSpacing: "0.5px" }}>🎯 EXPECTED RESULT: </span>
+                  <span style={{ fontSize: "13px", color: "var(--text)" }}>{w.result}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const pages = { home: <HomePage />, tools: <ToolsPage />, prompts: <PromptsPage />, workflows: <WorkflowsPage /> };
+
+  return (
+    <>
+      <style>{css}</style>
+      <div ref={topRef} style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--text)" }}>
+        <Nav />
+        {pages[page]}
+        {/* Footer */}
+        <footer style={{ background: "var(--surface)", borderTop: `1px solid var(--border)`, padding: "36px 24px", marginTop: "40px" }}>
+          <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+            <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "32px", marginBottom: "28px" }}>
+              <div>
+                <div style={{ fontFamily: "Syne, sans-serif", fontWeight: "800", fontSize: "18px", color: "var(--text)", marginBottom: "10px" }}>AI<span style={{ color: "var(--accent)" }}>Mastery</span>Hub</div>
+                <p style={{ color: "var(--textMuted)", fontSize: "13px", lineHeight: "1.7" }}>Practical AI education for students, freelancers, and creators.</p>
+              </div>
+              <div>
+                <div style={{ fontWeight: "700", color: "var(--text)", fontSize: "13px", marginBottom: "10px", letterSpacing: "1px" }}>NAVIGATE</div>
+                {[["home","Home"],["tools","Tools"],["prompts","Prompts"],["workflows","Workflows"]].map(([p,l]) => (
+                  <div key={p} style={{ marginBottom: "6px" }}>
+                    <button onClick={() => navigate(p)} style={{ background: "none", border: "none", color: "var(--textMuted)", fontSize: "13px", cursor: "pointer", padding: 0, fontFamily: "Outfit, sans-serif" }}>{l}</button>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <div style={{ fontWeight: "700", color: "var(--text)", fontSize: "13px", marginBottom: "10px", letterSpacing: "1px" }}>BUILT WITH ⚡</div>
+                <p style={{ color: "var(--textMuted)", fontSize: "13px", lineHeight: "1.7" }}>React · Vite · Deployed on Vercel<br />No backend needed for this version.<br />Upgrade to Supabase for auth + user data.</p>
+              </div>
+            </div>
+            <div style={{ borderTop: `1px solid var(--border)`, paddingTop: "18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+              <div style={{ color: "var(--textMuted)", fontSize: "12px" }}>© 2025 AIMasteryHub. Built for learners everywhere.</div>
+              <div style={{ color: "var(--textMuted)", fontSize: "12px" }}>Made with ❤️ and a lot of AI prompts</div>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </>
+  );
+}
